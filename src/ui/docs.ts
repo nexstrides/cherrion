@@ -72,6 +72,7 @@ const SECTIONS: Section[] = [
       { list: [
         '**Sub-pages:** hover a page and press its ＋, use ↳ Sub-note in the toolbar, or type `/page` in a page to add a linked sub-page.',
         '**Links to pages:** type `/link` and pick any page of the same space (search by name or by where it is). Clicking a link, like a sub-page link, opens that page and opens its place in the tree; links to pages elsewhere show where they are. A link to a deleted page is crossed out.',
+        '**Suggested links:** start a line with 3 or more letters of a page’s name and the matching pages show below it. Press `↓` and `Enter` (or click one) to turn the line into a link to that page; keep typing, or press `Esc`, to ignore them. `Enter` alone still starts a new line.',
         '**Click a page** to open it and show or hide its sub-pages (the ▶ arrow only shows or hides). With the keyboard: `→` expands, `←` collapses, `↑` `↓` move between pages.',
         '**Move pages** by dragging them onto another page (to nest) or onto its top or bottom edge (to reorder).',
         '**Breadcrumbs** above the page open its parent pages.',
@@ -105,7 +106,9 @@ const SECTIONS: Section[] = [
         ['Shift+Enter', 'New line inside a cell'],
         ['↑ / ↓', 'Cell above / below, then out of the table'],
       ] },
-      'Hover the table for **Row**, **Column** and **⋯** (insert above/below/left/right, delete a row or column, turn the header row on or off).',
+      'Hover the table for **Row**, **Column** and **⋯** (insert above/below/left/right, delete a row or column, turn the header row on or off, link a cell to a page).',
+      '**Links in cells:** type 3 or more letters of a page’s name in a cell and pick one of the suggested pages (`↓`, then `Enter`), or use **⋯ → Link cell to a page…**. Click the link (or press `Enter` on it) to open the page; `Delete` or its ✕ removes the link.',
+      '**Sorting:** the column menu sorts the rows by that column, ascending or descending. Text sorts A → Z with numbers in number order (2 before 10), dropdowns in the order of their options, links by the page’s name. Empty cells go last, and the header row stays on top.',
       '**Column types:** the bar above the table shows each column’s type; click it to change it. **Text** is any text; **Select** is a dropdown with one choice; **Status** is a dropdown that starts with Not started / In progress / Done; **Multi-select** holds several tags.',
       { list: [
         'Click a dropdown cell (or press `Enter`, or just start typing) to choose. Type a new name and press `Enter` to add it as an option. Multi-select stays open so you can pick several; `Esc` closes it.',

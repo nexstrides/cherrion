@@ -29,6 +29,7 @@ import { releaseFile } from '../files';
 import { closeChoicePicker } from './tableChoice';
 import { closeQrScan } from './qrScan';
 import { closePagePicker } from './pagePicker';
+import { closePageSuggest } from './pageLinks';
 
 const narrow = window.matchMedia('(max-width: 860px)');
 
@@ -316,6 +317,7 @@ export function clearAppDom(): void {
   closeChoicePicker();
   closeQrScan();
   closePagePicker();
+  closePageSuggest();
   resetWorkspacesUi();
   setNav(false);
   $('settings-modal').classList.add('hidden');

@@ -28,12 +28,43 @@ export type FieldKind = (typeof FIELD_KINDS)[number];
 export interface SealedValue { s: number; nonce: string; ct: string }
 export interface Field { id: string; label: string; value: string; kind: FieldKind; hint?: string; sv?: SealedValue; locked?: boolean }
 export interface FieldsBlock { id: string; type: 'fields'; fields: Field[] }
-/** Link to another note (created with the "/page" command). */
+/** Link to another note (a new sub-page made with "/page", or an existing page linked with "/link"). */
 export interface PageBlock { id: string; type: 'page'; pageId: string }
 
-/** A grid of plain-text cells. `rows` is rectangular; with `header`, the first row is the header. */
+/**
+ * A grid of plain-text cells. `rows` is rectangular; with `header`, the first row is the header.
+ * A cell can hold a link to a page instead of text (see `cellLink`).
+ */
 export interface TableBlock { id: string; type: 'table'; header: boolean; rows: string[][]; columns?: TableColumn[] }
 export const TABLE_LIMITS = { rows: 200, cols: 20, cell: 10_000, options: 100, option: 60 } as const;
+
+/**
+ * A table cell that links to a page holds a marker plus the page id. The marker starts with an
+ * invisible word joiner, so it cannot be typed by accident, and an older version of the app that does
+ * not know links still keeps the cell as it is (showing "page:…").
+ */
+const CELL_LINK = '\u2060page:';
+export const cellLink = (pageId: string): string => `${CELL_LINK}${pageId}`;
+/** The page a table cell links to, or null for a text cell. */
+export function cellLinkTarget(value: string): string | null {
+  if (!value.startsWith(CELL_LINK)) return null;
+  const id = value.slice(CELL_LINK.length);
+  return id && !/\s/.test(id) ? id : null;
+}
+
+/** Points a block's page links (a link block, or links in table cells) at other pages. `to` returns the new id, or undefined to keep one. */
+export function relinkBlock(b: Block, to: (pageId: string) => string | undefined): void {
+  if (b.type === 'page') b.pageId = to(b.pageId) ?? b.pageId;
+  else if (b.type === 'table') {
+    for (const row of b.rows) {
+      row.forEach((value, c) => {
+        const id = cellLinkTarget(value);
+        const next = id === null ? undefined : to(id);
+        if (next) row[c] = cellLink(next);
+      });
+    }
+  }
+}
 
 /**
  * Table column types: plain text, or a dropdown whose options belong to the column. `status` is a
@@ -97,6 +128,7 @@ export function setColumnType(t: TableBlock, c: number, to: ColumnType): void {
   if (to !== 'text') {
     for (const row of valueRows(t)) {
       const cell = row[c] ?? '';
+      if (cellLinkTarget(cell) !== null) continue; // a link stays a link
       const raw = to === 'multi' ? splitChoices(cell) : col.type === 'multi' ? splitChoices(cell).slice(0, 1) : [cleanOptionLabel(cell)].filter(Boolean);
       const labels: string[] = [];
       for (const label of raw) {
@@ -137,6 +169,45 @@ export function removeChoice(t: TableBlock, c: number, label: string): void {
 export function choiceUsage(t: TableBlock, c: number, label: string): number {
   const multi = tableColumns(t)[c]?.type === 'multi';
   return valueRows(t).filter(row => (multi ? splitChoices(row[c] ?? '').includes(label) : cleanOptionLabel(row[c] ?? '') === label)).length;
+}
+
+/**
+ * Sorts the rows (the header row stays first) by one column. Dropdown columns follow the order of
+ * their options (Status: Not started, In progress, Done); text compares numbers as numbers ("2" before
+ * "10") and ignores case; links compare the page's title. Empty cells go last both ways, and rows that
+ * compare equal keep their order.
+ */
+export function sortTableRows(t: TableBlock, c: number, dir: 'asc' | 'desc', titleOf: (id: string) => string | undefined = () => undefined): void {
+  const col = tableColumns(t)[c];
+  if (!col) return;
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+  const rank = (label: string) => {
+    const i = col.options.findIndex(o => o.label.toLowerCase() === label.toLowerCase());
+    return i < 0 ? col.options.length : i;
+  };
+  const key = (value: string): { empty: boolean; ranks: number[]; text: string } => {
+    const link = cellLinkTarget(value);
+    if (link !== null) {
+      const text = (titleOf(link) ?? '').trim() || 'Untitled';
+      return { empty: false, ranks: [], text };
+    }
+    if (isChoiceColumn(col.type)) {
+      const labels = splitChoices(value);
+      return { empty: !labels.length, ranks: labels.map(rank), text: labels.join(', ') };
+    }
+    return { empty: !value.trim(), ranks: [], text: value.trim() };
+  };
+  const sign = dir === 'asc' ? 1 : -1;
+  const keyed = valueRows(t).map(row => ({ row, k: key(row[c] ?? '') }));
+  keyed.sort(({ k: a }, { k: b }) => {
+    if (a.empty !== b.empty) return a.empty ? 1 : -1;
+    for (let i = 0; i < Math.min(a.ranks.length, b.ranks.length); i++) {
+      if (a.ranks[i] !== b.ranks[i]) return sign * (a.ranks[i]! - b.ranks[i]!);
+    }
+    if (a.ranks.length !== b.ranks.length) return sign * (a.ranks.length - b.ranks.length);
+    return sign * collator.compare(a.text, b.text);
+  });
+  t.rows = [...(t.header ? t.rows.slice(0, 1) : []), ...keyed.map(k => k.row)];
 }
 
 function normalizeColumn(raw: unknown): TableColumn {
@@ -256,7 +327,7 @@ export function searchableText(note: Note): string {
   const parts = [note.title];
   for (const b of note.blocks) {
     if (isTextBlock(b)) parts.push(b.content);
-    else if (b.type === 'table') parts.push(...b.rows.flat());
+    else if (b.type === 'table') parts.push(...b.rows.flat().filter(v => cellLinkTarget(v) === null));
     else if (b.type === 'image') parts.push(b.caption);
     else if (b.type === 'file') parts.push(b.name, b.note);
     else if (b.type === 'fields') {
@@ -278,7 +349,11 @@ export function noteToPlainText(note: Note, titleOf: (id: string) => string | un
     else if (b.type === 'image') lines.push(`🖼 ${b.caption || 'Picture'}`);
     else if (b.type === 'file') lines.push(`📎 ${b.name}${b.note ? ` (${b.note})` : ''}`);
     else if (b.type === 'table') {
-      for (const row of b.rows) lines.push(`| ${row.map(c => c.replace(/\s*\n\s*/g, ' ')).join(' | ')} |`);
+      const shown = (c: string) => {
+        const id = cellLinkTarget(c);
+        return id === null ? c.replace(/\s*\n\s*/g, ' ') : `📄 ${titleOf(id) || 'Untitled'}`;
+      };
+      for (const row of b.rows) lines.push(`| ${row.map(shown).join(' | ')} |`);
     } else if (b.type === 'fields') {
       for (const f of b.fields) {
         if (!f.value) continue;

@@ -14,12 +14,13 @@ import { createDropdown, createMenuButton, mountDropdown, openContextMenu, SEPAR
 import { proxyFields, syncProxyFields } from '../proxy';
 import { parseTotp, secondsRemaining, totpCode, type TotpParams } from '../totp';
 import { openTemplatePicker } from './picker';
-import { render, selectNote, ui } from './state';
+import { render, ui } from './state';
 import { addPictures, choosePictureFiles, pictureFiles, renderImage } from './images';
 import { attachFile, fileProblem, releaseFile } from '../files';
 import { chooseFiles, fileErrorMessage, renderFileBlock } from './fileBlock';
 import { scanQrCode } from './qrScan';
 import { openPagePicker } from './pagePicker';
+import { attachPageSuggest, breadcrumbTrail, closePageSuggest, linkInfo, openNote } from './pageLinks';
 import { focusCell, renderTable } from './tableBlock';
 import { createTotpDisplay } from './totpWidget';
 
@@ -58,40 +59,6 @@ const slash = { open: false, blockId: null as string | null, filter: '', selecte
 export function currentNote(): Note | null {
   const note = store.getNote(ui.activeNoteId);
   return note && !note.deleted ? note : null;
-}
-
-/** The note and its ancestors, top level first. */
-function breadcrumbTrail(note: Note): Note[] {
-  const trail: Note[] = [];
-  const seen = new Set<string>();
-  let curr: Note | undefined = note;
-  while (curr && !seen.has(curr.id)) {
-    seen.add(curr.id);
-    trail.unshift(curr);
-    const parent: Note | undefined = curr.parentId ? store.getNote(curr.parentId) : undefined;
-    curr = parent && !parent.deleted ? parent : undefined;
-  }
-  return trail;
-}
-
-/** Opens a page (from a link or a breadcrumb), opening its parents in the tree so it shows there. */
-export function openNote(id: string): void {
-  revealInTree(id);
-  selectNote(id);
-  ui.activeTab = 'tree';
-  render.all();
-  requestAnimationFrame(() => document.querySelector(`#tree-container [data-note-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
-}
-
-/** Expands the collapsed parent pages of a page, so the tree shows it. */
-function revealInTree(id: string): void {
-  const seen = new Set<string>();
-  let parent = store.getNote(store.getNote(id)?.parentId ?? null);
-  while (parent && !parent.deleted && !seen.has(parent.id)) {
-    seen.add(parent.id);
-    if (parent.collapsed) { parent.collapsed = false; store.touchNote(parent); }
-    parent = store.getNote(parent.parentId);
-  }
 }
 
 /** Ancestors are buttons that open that page; the current page is plain text. */
@@ -144,6 +111,7 @@ export function renderEditor(): void {
   const container = $('note-container');
   const actions = $('note-actions');
   const blocksEl = $('blocks-container');
+  closePageSuggest();
   renderBreadcrumbs(note);
 
   if (!note) {
@@ -204,7 +172,9 @@ function readingKey(e: KeyboardEvent): boolean {
 export function wireReadOnlyGuard(): void {
   const container = $('note-container');
   const readOnly = () => container.classList.contains('read-only');
-  container.addEventListener('keydown', e => { if (readOnly() && !readingKey(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+  const opensLink = (e: KeyboardEvent) =>
+    (e.key === 'Enter' || e.key === ' ') && !!(e.target as Element | null)?.closest?.('.page-link, .table-link');
+  container.addEventListener('keydown', e => { if (readOnly() && !readingKey(e) && !opensLink(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
   for (const type of ['paste', 'drop', 'cut'] as const) {
     container.addEventListener(type, e => { if (readOnly()) { e.preventDefault(); e.stopPropagation(); } }, true);
   }
@@ -401,21 +371,45 @@ export function wireEditorPictures(): void {
  * page. A link to a page elsewhere in the tree also shows where it is.
  */
 function renderPageLink(note: Note, block: PageBlock, body: HTMLElement): void {
-  const target = store.getNote(block.pageId);
-  // Only pages of the same space can be opened from here (a page moved to another space is a new page).
-  const alive = !!target && !target.deleted && store.spaceOf(target.id) === store.spaceOf(note.id);
-  const title = alive ? target.title || 'Untitled' : 'Deleted page';
-  const where = alive && target.parentId !== note.id ? breadcrumbTrail(target).slice(0, -1).map(n => n.title || 'Untitled').join(' / ') : '';
+  const { alive, title, icon, where } = linkInfo(note, block.pageId);
   const link = el('button', { className: `page-link${alive ? '' : ' missing'}`, type: 'button', disabled: !alive },
-    el('span', { className: 'page-link-icon', text: alive ? CATEGORIES[target.category].icon : '📄' }),
+    el('span', { className: 'page-link-icon', text: icon }),
     el('span', { className: 'page-link-title', text: title }),
     ...(where ? [el('span', { className: 'page-link-path', text: `in ${where}` })] : []),
     ...(alive ? [el('span', { className: 'page-link-go', text: '↗' })] : []),
   );
   link.title = alive ? `Open “${title}”` : 'The linked page was deleted';
   link.setAttribute('aria-label', alive ? `Link to page ${title}${where ? `, in ${where}` : ''}. Open it` : 'Link to a deleted page');
-  if (alive) link.onclick = () => openNote(target.id);
+  if (alive) link.onclick = () => openNote(block.pageId);
   body.append(link);
+}
+
+/**
+ * Typing a page's name (3+ characters) in a paragraph suggests the pages it matches; picking one
+ * turns the paragraph into a link to it, and typing goes on in the paragraph below.
+ */
+function suggestLinks(note: Note, block: TextBlock, ta: HTMLTextAreaElement) {
+  const noteId = note.id;
+  return attachPageSuggest(ta, {
+    exclude: noteId,
+    enabled: () => block.type === 'p' && !store.isReadOnly(store.spaceOf(noteId)),
+    onPick: pageId => {
+      const current = store.getNote(noteId);
+      if (!current || current.deleted) return;
+      const at = indexOf(current, block.id);
+      if (at < 0) return;
+      const link: PageBlock = { id: uid(), type: 'page', pageId };
+      current.blocks.splice(at, 1, link);
+      let next = current.blocks[at + 1];
+      if (!(next?.type === 'p' && !next.content)) {
+        next = textBlock();
+        current.blocks.splice(at + 1, 0, next);
+      }
+      store.touchNote(current);
+      renderEditor();
+      focusBlock(next.id);
+    },
+  });
 }
 
 function renderTextBlock(note: Note, block: TextBlock, row: HTMLElement, body: HTMLElement): void {
@@ -442,7 +436,8 @@ function renderTextBlock(note: Note, block: TextBlock, row: HTMLElement, body: H
     checkSlashMenu(note, block, ta);
     store.touchNote(note);
   });
-  ta.addEventListener('keydown', e => handleBlockKeydown(e, note, block, ta));
+  const suggest = suggestLinks(note, block, ta);
+  ta.addEventListener('keydown', e => { if (!suggest.key(e)) handleBlockKeydown(e, note, block, ta); });
   ta.addEventListener('blur', () => { if (slash.open && slash.blockId === block.id) closeSlashMenu(); });
   body.append(ta);
   requestAnimationFrame(() => autoResize(ta));

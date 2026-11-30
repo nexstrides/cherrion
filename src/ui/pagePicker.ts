@@ -1,30 +1,8 @@
 // "Link to page" (/link): a searchable list of the pages in the current space, in tree order with
 // each page's parent pages as a path, to insert a link block to one of them.
 //   ↑ / ↓   move      Enter   link the page      Esc   cancel
-import * as store from '../store';
-import { CATEGORIES } from '../templates';
-import { buildTree } from '../tree';
 import { el } from './dom';
-
-interface Entry { id: string; title: string; icon: string; path: string }
-
-/** The active space's pages in tree order (except `exclude`), each with its parents as "A / B". */
-function pageEntries(exclude: string): Entry[] {
-  const { children } = buildTree(store.activeNotes());
-  const out: Entry[] = [];
-  const seen = new Set<string>();
-  const walk = (parentId: string | null, trail: string[]) => {
-    for (const n of children.get(parentId) ?? []) {
-      if (seen.has(n.id)) continue;
-      seen.add(n.id);
-      const title = n.title.trim() || 'Untitled';
-      if (n.id !== exclude) out.push({ id: n.id, title, icon: CATEGORIES[n.category].icon, path: trail.join(' / ') });
-      walk(n.id, [...trail, title]);
-    }
-  };
-  walk(null, []);
-  return out;
-}
+import { pageEntries, type PageEntry as Entry } from './pageLinks';
 
 let current: { root: HTMLElement; close(picked: boolean): void } | null = null;
 

@@ -130,3 +130,25 @@ export function keyboardMove(active: Note[], id: string, key: string): MoveChang
     default: return null;
   }
 }
+
+/** Typing this many characters starts suggesting pages to link. */
+export const SUGGEST_MIN_CHARS = 3;
+
+/**
+ * Pages whose title contains the typed text, best first: the same title, then titles that start with
+ * it, then a word that starts with it, then anywhere. Fewer than SUGGEST_MIN_CHARS characters give none.
+ */
+export function matchTitles<T extends { title: string }>(items: T[], text: string, max = 6): T[] {
+  const q = text.trim().toLowerCase();
+  if (q.length < SUGGEST_MIN_CHARS) return [];
+  const score = (title: string): number => {
+    const t = title.toLowerCase();
+    if (t === q) return 0;
+    if (t.startsWith(q)) return 1;
+    const i = t.indexOf(q);
+    if (i < 0) return -1;
+    return /[\s\-_/.(]/.test(t[i - 1] ?? '') ? 2 : 3;
+  };
+  return items.map(item => ({ item, s: score(item.title) })).filter(x => x.s >= 0)
+    .sort((a, b) => a.s - b.s).slice(0, max).map(x => x.item);
+}

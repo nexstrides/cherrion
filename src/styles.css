@@ -916,3 +916,28 @@ div.table-cell.table-choice { cursor: default; }
 .pp-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
 .pp-title { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pp-path { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Table cells that link to a page (ui/tableBlock.ts) */
+.table-block td.has-link, .table-block th.has-link { position: relative; }
+.table-cell.table-link { display: flex; align-items: center; gap: 6px; padding-right: 30px; text-align: left; cursor: pointer; }
+.table-cell.table-link:hover { background: var(--bg-hover); }
+.table-link-icon { flex: none; }
+.table-link-title {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;
+  text-decoration: underline; text-decoration-color: var(--border); text-underline-offset: 3px;
+}
+.table-link:hover .page-link-go, .table-link:focus .page-link-go { opacity: 1; }
+.table-link.missing { cursor: default; color: var(--text-muted); }
+.table-link.missing .table-link-title { text-decoration: line-through; }
+.table-link-remove {
+  position: absolute; top: 50%; right: 5px; transform: translateY(-50%); width: 22px; height: 22px; padding: 0;
+  border: none; border-radius: 5px; background: transparent; color: var(--text-muted); font-size: 11px; cursor: pointer; opacity: 0;
+}
+.has-link:hover .table-link-remove, .has-link:focus-within .table-link-remove { opacity: 1; }
+.table-link-remove:hover { background: var(--bg-hover); color: var(--danger); }
+@media (hover: none) { .table-link-remove { opacity: 0.7; } }
+
+/* Pages suggested while typing a page's name (ui/pageLinks.ts) */
+.page-suggest { gap: 1px; }
+.ps-head { display: flex; justify-content: space-between; gap: 8px; padding: 2px 6px 4px; font-size: 11.5px; color: var(--text-muted); }
+.ps-keys { white-space: nowrap; }

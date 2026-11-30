@@ -7,7 +7,7 @@
 // Imported pages always get fresh ids, so an import can never overwrite or resurrect existing notes.
 import { DEFAULT_KDF_COST, deriveKey, newKdfParams, open, seal, wipe, type KdfParams, type Sealed } from './crypto';
 import {
-  field, fieldsBlock, isSecretKind, normalizeBlock, normalizeNote, now, SECRET_MASK, textBlock, uid,
+  cellLinkTarget, field, fieldsBlock, isSecretKind, normalizeBlock, normalizeNote, now, relinkBlock, SECRET_MASK, textBlock, uid,
   type Block, type Field, type FieldKind, type Note, type TableBlock,
 } from './model';
 import { isKdfParams, isSealed } from './shapes';
@@ -114,7 +114,7 @@ function rekeyBlock(b: Block, ids: Map<string, string>): Block {
   const copy = structuredClone(b);
   copy.id = uid();
   if (copy.type === 'fields') copy.fields = copy.fields.map(f => ({ ...f, id: uid() }));
-  if (copy.type === 'page') copy.pageId = ids.get(copy.pageId) ?? copy.pageId;
+  relinkBlock(copy, id => ids.get(id));
   return copy;
 }
 
@@ -122,10 +122,14 @@ function rekeyBlock(b: Block, ids: Map<string, string>): Block {
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
 
-function tableToMarkdown(t: TableBlock): string[] {
+function tableToMarkdown(t: TableBlock, titleOf: (id: string) => string): string[] {
   const cols = t.rows[0]?.length ?? 0;
   if (!cols) return [];
-  const row = (r: string[]) => `| ${r.map(cell).join(' | ')} |`;
+  const shown = (s: string) => {
+    const id = cellLinkTarget(s);
+    return cell(id === null ? s : `📄 [[${titleOf(id)}]]`);
+  };
+  const row = (r: string[]) => `| ${r.map(shown).join(' | ')} |`;
   const [first = [], ...rest] = t.rows;
   // Markdown tables always have a header row; a table without one gets an empty header.
   const head = t.header ? first : Array<string>(cols).fill('');
@@ -144,7 +148,7 @@ function blockToMarkdown(b: Block, opts: { includeSecrets: boolean; titleOf: (id
     case 'code': return ['```', ...b.content.split('\n'), '```'];
     case 'divider': return ['---'];
     case 'page': return [`- 📄 [[${opts.titleOf(b.pageId)}]]`];
-    case 'table': return tableToMarkdown(b);
+    case 'table': return tableToMarkdown(b, opts.titleOf);
     // The file's content stays in Cherrion (encrypted); Markdown only notes that it was attached.
     case 'file': {
       const size = b.size < 1024 * 1024 ? `${Math.max(1, Math.round(b.size / 1024))} KB` : `${(b.size / 1024 / 1024).toFixed(1)} MB`;

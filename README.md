@@ -59,7 +59,9 @@ Below is the **complete, structured project documentation** formatted so you can
 * **Tables (`/table`):**
   * A grid with an optional header row.
   * **Tab** / **Shift+Tab** move between cells, **Enter** moves down, and Tab in the last cell adds a row.
-  * Hover the table for **Row**, **Column** and **⋯** (insert above/below/left/right, delete row or column, toggle the header row).
+  * Hover the table for **Row**, **Column** and **⋯** (insert above/below/left/right, delete row or column, toggle the header row, link a cell to a page).
+  * A cell can link to a page: type 3+ letters of its name and pick a suggestion, or use **⋯ → Link cell to a page…**.
+  * The column menu sorts the rows by that column (text A → Z with numbers in order, dropdowns in option order, links by page name).
   * Table text is searchable and shows on sticky cards.
 * **Slash Command Menu (`/`):** Typing `/` opens a filterable command menu navigable via `ArrowUp`, `ArrowDown`, `Enter`, `Escape`, or mouse click.
 * **Markdown Shortcuts:** Auto-converts `# `, `## `, `[] ` / `[ ] `, `> `, ```` ```  ````, and `---` into structured blocks.
@@ -82,7 +84,7 @@ Below is the **complete, structured project documentation** formatted so you can
 * **User Name:** Asked for when the vault is created and changeable under **⚙ Settings → Profile**. It is stored encrypted in the vault, synced to joined devices, and shown in the sidebar and on the unlock screen ("Welcome back, …").
 * **Sub-note Shortcut:** Hovering a note in the tree shows a **+** that opens the template picker for a new sub-note under it.
 * **Drag & Drop Tree:** Drag a note onto the middle of another to nest it, or onto the top or bottom edge to reorder it. On touch screens, long-press first. **Alt+↑/↓** reorders from the keyboard, **Alt+→** nests and **Alt+←** moves a note out of its parent.
-* **Clickable Breadcrumbs & Page Links:** Each breadcrumb opens that page. Typing `/page` creates a sub-page from a template and leaves a link to it; `/link` links to any existing page of the same space (searchable, with its location). Clicking a link opens the page and reveals it in the tree.
+* **Clickable Breadcrumbs & Page Links:** Each breadcrumb opens that page. Typing `/page` creates a sub-page from a template and leaves a link to it; `/link` links to any existing page of the same space (searchable, with its location). Typing 3+ letters of a page's name in an empty line suggests matching pages to link. Clicking a link opens the page and reveals it in the tree.
 * **Confirmations:** Removing a field, deleting a non-empty block, or deleting a page asks first in an in-app dialog.
 * **2FA Codes:** A **2FA code** field stores an authenticator secret key (or `otpauth://` link) and shows the current 6-digit code with a countdown ring, like an authenticator app (RFC 6238; SHA-1/256/512, 6–8 digits). **✎** edits the key and **📋** copies the current code. The Email account and Website login templates include it; `/2FA code` and **+ 2FA code** add one anywhere.
 * **Account Menu & Status:** The sidebar footer shows your name and the connection status: Local only, Syncing…, Online · synced, Offline, or Sync error. Clicking the name opens a menu with Sync now, Settings, Edit name, Dark/Light mode and Lock vault.

@@ -8,14 +8,21 @@
 //   Enter              text: cell below (adds a row at the bottom), Shift+Enter is a line break
 //                      dropdown: open the picker (so do Space and typing); Backspace clears it
 //   ↑ / ↓ at the edge  cell above / below, then the block before / after the table
+//
+// A cell can link to a page: typing 3+ characters of a page's name in a text cell suggests pages
+// (ui/pageLinks.ts), and ⋯ → "Link cell to a page…" picks one from the list. Clicking the link, or
+// Enter on it, opens the page; Backspace / Delete (or its ✕) removes the link. A column's menu also
+// sorts the rows by that column.
 import {
-  choiceUsage, findOption, isChoiceColumn, removeChoice, renameChoice, setColumnType, TABLE_LIMITS, tableColumns, TEXT_COLUMN,
-  type ColumnType, type Note, type TableBlock, type TableColumn,
+  cellLink, cellLinkTarget, choiceUsage, findOption, isChoiceColumn, removeChoice, renameChoice, setColumnType, sortTableRows,
+  TABLE_LIMITS, tableColumns, TEXT_COLUMN, type ColumnType, type Note, type TableBlock, type TableColumn,
 } from '../model';
 import * as store from '../store';
 import { confirmDialog } from './dialog';
 import { autoResize, el, ICONS, svgIcon, toast } from './dom';
 import { attachMenu, createMenuButton, SEPARATOR, type DropdownOption } from './dropdown';
+import { attachPageSuggest, linkInfo, openNote } from './pageLinks';
+import { openPagePicker } from './pagePicker';
 import { cellChoices, openChoicePicker, optionPill } from './tableChoice';
 
 export interface TableContext {
@@ -181,16 +188,74 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
     }
   };
 
+  // ---- Link cells ----
+
+  const cellName = (r: number, c: number) => `${isHeaderCell(r) ? 'Header' : `Row ${block.header ? r : r + 1}`}, column ${c + 1}`;
+  const setLink = (r: number, c: number, pageId: string) => {
+    const row = block.rows[r];
+    if (!row) return;
+    row[c] = cellLink(pageId);
+    changed({ r, c });
+  };
+  const unlink = (r: number, c: number) => {
+    const row = block.rows[r];
+    if (!row) return;
+    row[c] = '';
+    changed({ r, c });
+  };
+  const renderLinkCell = (r: number, c: number, pageId: string): HTMLElement => {
+    const info = linkInfo(note, pageId);
+    const cell = el('button', { type: 'button', className: `table-cell table-link${info.alive ? '' : ' missing'}` },
+      el('span', { className: 'table-link-icon', text: info.icon }),
+      el('span', { className: 'table-link-title', text: info.title }),
+      ...(info.alive ? [el('span', { className: 'page-link-go', text: '↗' })] : []));
+    cell.dataset.r = String(r);
+    cell.dataset.c = String(c);
+    // Not `disabled`, so the arrow keys and Tab still reach it.
+    if (!info.alive) cell.setAttribute('aria-disabled', 'true');
+    cell.title = info.alive ? `Open “${info.title}”${info.where ? ` (in ${info.where})` : ''}` : 'The linked page was deleted';
+    cell.setAttribute('aria-label', `${cellName(r, c)}: ${info.alive ? `link to page ${info.title}. Press Enter to open it` : 'link to a deleted page'}${readOnly ? '' : '. Delete removes the link'}`);
+    cell.onclick = () => { if (info.alive) openNote(pageId); };
+    cell.addEventListener('keydown', e => {
+      if (e.key === 'Tab') { e.preventDefault(); tab(r, c, e.shiftKey); }
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); vertical(r, c, e.key === 'ArrowUp' ? -1 : 1); }
+      else if (e.key === 'ArrowLeft' && (r > 0 || c > 0)) { e.preventDefault(); tab(r, c, true); }
+      else if (e.key === 'ArrowRight' && (r < last().r || c < last().c)) { e.preventDefault(); tab(r, c, false); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (info.alive) openNote(pageId); }
+      else if (!readOnly && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); unlink(r, c); }
+    });
+    return cell;
+  };
+  /** ⋯ → "Link cell to a page…": pick a page for the selected cell. */
+  const linkFromMenu = async (r: number, c: number) => {
+    if (isHeaderCell(r)) { toast('The header row holds the column names. Choose a cell below it.'); return; }
+    const value = block.rows[r]?.[c] ?? '';
+    if (value.trim() && cellLinkTarget(value) === null && !(await confirmDialog({
+      title: 'Replace the text?', message: 'This cell has text. Linking it to a page replaces that text.', confirmLabel: 'Replace', danger: false,
+    }))) return;
+    const target = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block.id)}"] .table-cell[data-r="${r}"][data-c="${c}"]`);
+    openPagePicker({
+      anchor: target?.closest<HTMLElement>('td, th') ?? table,
+      exclude: note.id,
+      onPick: pageId => setLink(r, c, pageId),
+      onCancel: () => focusCell(block.id, { r, c }),
+    });
+  };
+
   // ---- Column bar: each column's type and menu ----
 
   const columnItems = (c: number): DropdownOption[] => {
     const type = columnOf(c).type;
+    const canSort = block.rows.length - (block.header ? 1 : 0) > 1;
     return [
       ...(Object.keys(COLUMN_TYPE_INFO) as ColumnType[]).map(t => ({
         value: `type:${t}`, label: COLUMN_TYPE_INFO[t].label, icon: COLUMN_TYPE_INFO[t].icon, hint: t === type ? '✓' : COLUMN_TYPE_INFO[t].hint,
       })),
       SEPARATOR,
       { value: 'options', label: 'Edit options…', svg: 'edit' as const, disabled: !isChoiceColumn(type) },
+      SEPARATOR,
+      { value: 'sort-asc', label: 'Sort ascending', icon: '↓', hint: isChoiceColumn(type) ? 'Option order' : 'A → Z, 1 → 9', disabled: !canSort },
+      { value: 'sort-desc', label: 'Sort descending', icon: '↑', hint: isChoiceColumn(type) ? 'Reverse order' : 'Z → A, 9 → 1', disabled: !canSort },
       SEPARATOR,
       { value: 'col-left', label: 'Insert column left', icon: '←' },
       { value: 'col-right', label: 'Insert column right', icon: '→' },
@@ -212,6 +277,9 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
         usage: label => choiceUsage(block, c, label),
         onClose: () => { if (button.isConnected) button.focus(); },
       });
+    } else if (action === 'sort-asc' || action === 'sort-desc') {
+      sortTableRows(block, c, action === 'sort-asc' ? 'asc' : 'desc', id => store.getNote(id)?.title);
+      changed(firstValueCell(c));
     } else if (action === 'col-left') { if (addCol(c)) changed({ r: active.r, c }); }
     else if (action === 'col-right') { if (addCol(c + 1)) changed({ r: active.r, c: c + 1 }); }
     else if (action === 'del-col') void removeCol(c);
@@ -238,7 +306,16 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
     const tr = el('tr');
     row.forEach((value, c) => {
       let cell: HTMLElement;
-      if (isChoiceColumn(columnOf(c).type) && !isHeaderCell(r)) {
+      const extra: HTMLElement[] = [];
+      const linked = cellLinkTarget(value);
+      if (linked !== null) {
+        cell = renderLinkCell(r, c, linked);
+        if (!readOnly) {
+          const remove = el('button', { type: 'button', className: 'table-link-remove', tabIndex: -1, title: 'Remove the link', text: '✕', onclick: () => unlink(r, c) });
+          remove.setAttribute('aria-label', 'Remove the link');
+          extra.push(remove);
+        }
+      } else if (isChoiceColumn(columnOf(c).type) && !isHeaderCell(r)) {
         cell = readOnly
           ? el('div', { className: 'table-cell table-choice', tabIndex: 0 })
           : el('button', { type: 'button', className: 'table-cell table-choice', onclick: () => openPicker(r, c, cell) });
@@ -251,7 +328,7 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
         const ta = el('textarea', { className: 'table-cell', value, rows: 1, spellcheck: true });
         ta.dataset.r = String(r);
         ta.dataset.c = String(c);
-        ta.setAttribute('aria-label', `${isHeaderCell(r) ? 'Header' : `Row ${block.header ? r : r + 1}`}, column ${c + 1}`);
+        ta.setAttribute('aria-label', cellName(r, c));
         ta.addEventListener('input', () => {
           const target = block.rows[r];
           if (!target) return;
@@ -259,12 +336,18 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
           autoResize(ta);
           store.touchNote(note);
         });
-        ta.addEventListener('keydown', e => onTextKey(e, ta, r, c));
+        // Typing a page's name suggests pages to link (not in the header row, which names the columns).
+        const suggest = isHeaderCell(r) ? null : attachPageSuggest(ta, {
+          exclude: note.id,
+          enabled: () => !readOnly,
+          onPick: pageId => setLink(r, c, pageId),
+        });
+        ta.addEventListener('keydown', e => { if (!suggest?.key(e)) onTextKey(e, ta, r, c); });
         requestAnimationFrame(() => autoResize(ta));
         cell = ta;
       }
       cell.addEventListener('focus', () => { active = { r, c }; });
-      tr.append(el(isHeaderCell(r) ? 'th' : 'td', {}, cell));
+      tr.append(el(isHeaderCell(r) ? 'th' : 'td', { className: linked !== null ? 'has-link' : '' }, cell, ...extra));
     });
     tbody.append(tr);
   });
@@ -286,6 +369,7 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
         { value: 'col-left', label: 'Insert column left', icon: '←' },
         { value: 'col-right', label: 'Insert column right', icon: '→' },
         { value: 'header', label: block.header ? 'Turn off header row' : 'Use first row as header', icon: '▤' },
+        { value: 'link', label: 'Link cell to a page…', icon: '🔗' },
         { value: 'del-row', label: 'Delete row', icon: '✕', danger: true },
         { value: 'del-col', label: 'Delete column', icon: '✕', danger: true },
       ],
@@ -296,6 +380,7 @@ export function renderTable(note: Note, block: TableBlock, body: HTMLElement, ct
         else if (action === 'col-left') { if (addCol(c)) changed({ r, c }); }
         else if (action === 'col-right') { if (addCol(c + 1)) changed({ r, c: c + 1 }); }
         else if (action === 'header') { block.header = !block.header; changed({ r, c }); }
+        else if (action === 'link') void linkFromMenu(r, c);
         else if (action === 'del-row') void removeRow(r);
         else if (action === 'del-col') void removeCol(c);
       },

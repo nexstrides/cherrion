@@ -5,7 +5,7 @@
 import { api } from './api';
 import { open, seal, wipe, type Sealed } from './crypto';
 import { decryptNote, decryptWorkspaceNote, encryptNote, encryptWorkspaceNote, isEnvelope, type Envelope } from './envelope';
-import { now, uid, type Note } from './model';
+import { now, relinkBlock, uid, type Note } from './model';
 import {
   authKeyFromKek, deriveKek, isVaultHeader, readIdentity, readProfile, rewrapPasswordWithAuth, rotateRecoveryKey,
   setIdentity as setIdentityInHeader, setProfile, unlockWithKek, verifyHeader, type Profile, type VaultHeader,
@@ -316,7 +316,7 @@ export function moveToSpace(rootId: string, target: string): string {
     copy.id = renamed.get(id)!;
     copy.parentId = id === rootId ? null : renamed.get(copy.parentId ?? '') ?? null;
     copy.updatedAt = t;
-    copy.blocks = copy.blocks.map(b => (b.type === 'page' && renamed.has(b.pageId) ? { ...b, pageId: renamed.get(b.pageId)! } : b));
+    for (const b of copy.blocks) relinkBlock(b, pageId => renamed.get(pageId));
     addNote(copy, target);
   }
   for (const id of ids) {
