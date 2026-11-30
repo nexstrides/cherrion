@@ -165,16 +165,18 @@ Below is the **complete, structured project documentation** formatted so you can
    - In the page: Cut, Copy, Paste and Select all on text, plus Turn into, Insert below, Duplicate, Move up/down and Delete block.
    - With a page selected in the sidebar, the **Delete** key asks before deleting it, like the toolbar's Delete button (this also works on the website).
 7. **Closing the window** asks whether to **hide Cherrion in the tray** (🍒 by the clock; double-click it, or its menu: Open / Lock / Exit) or **exit**. Tick "Don't ask again" to remember, or change it in ⚙ Settings → Vault file. Starting Cherrion again (or double-clicking a `.cherrion` file) brings the running window back instead of opening a second one.
-8. **Problems?** The app writes warnings and errors (never note content) to `%APPDATA%\Cherrion\cherrion.log`.
-9. **📖 Documentation** (account menu, or the start screen) explains every feature, with keyboard shortcuts and troubleshooting. It's also on the website's login screen.
-10. **Double-click to open:** ⚙ Settings → Vault file → *Open .cherrion files with Cherrion*. After that, double-clicking a `.cherrion` file in File Explorer opens Cherrion with that file ready for its password, like `.ctb` files in CherryTree. It's registered for your Windows user only (no admin rights) and follows `Cherrion.exe` if you move it.
+8. **Workspaces** need a file linked to an online account. In a file that isn't linked, the top of the sidebar shows **Shared workspaces · Need an online account**, with *Get my online account on this PC…* (locks the file and opens *Sync with an online account*) and *Link or create an account…* (⚙ Settings → Online sync).
+9. **Version:** shown under the start screen and in ⚙ Settings → Vault file. Releases show a plain number (`1.4.0`); any other build adds the commit it was built from (`1.4.0+41160df`, "test build").
+10. **Problems?** The app writes warnings and errors (never note content) to `%APPDATA%\Cherrion\cherrion.log`.
+11. **📖 Documentation** (account menu, or the start screen) explains every feature, with keyboard shortcuts and troubleshooting. It's also on the website's login screen.
+12. **Double-click to open:** ⚙ Settings → Vault file → *Open .cherrion files with Cherrion*. After that, double-clicking a `.cherrion` file in File Explorer opens Cherrion with that file ready for its password, like `.ctb` files in CherryTree. It's registered for your Windows user only (no admin rights) and follows `Cherrion.exe` if you move it.
 
 **Develop it:**
 1. `python -m venv desktop/.venv`, then `desktop\.venv\Scripts\pip install -r desktop/requirements-build.txt`.
 2. `npm run desktop` builds the front end (`dist-desktop/`) and opens the app. For live reload: `npm run dev:desktop` in one terminal and `desktop\.venv\Scripts\python desktop/main.py --dev --debug` in another.
 3. `npm run test:desktop` runs the vault-file and sync-client tests. `npm run desktop:package` builds `desktop/dist/Cherrion.exe`.
 
-**Release it:** `.github/workflows/build-release.yml` tests and builds `Cherrion.exe` on every push and pull request to `master` and `feature/desktop` (download it from the run's *Artifacts*). Every push to **feature/desktop** also replaces the **`desktop-latest` pre-release** on the Releases page with the new build. To publish a release, push a tag such as `git tag v1.0.1 && git push origin v1.0.1` (the tag sets the exe's version; keep `version` in `package.json` in step); the workflow attaches `Cherrion.exe` and its SHA-256 to a new GitHub Release.
+**Release it:** `.github/workflows/build-release.yml` tests and builds `Cherrion.exe` on every push and pull request to `master` and `feature/desktop` (download it from the run's *Artifacts*). Every push to **feature/desktop** also replaces the **`desktop-latest` pre-release** on the Releases page with the new build. To publish a release, push a tag such as `git tag v1.0.1 && git push origin v1.0.1` (the tag sets the exe's version; keep `version` in `package.json` in step; every other build is that version plus the commit, e.g. `1.4.0+41160df`); the workflow attaches `Cherrion.exe` and its SHA-256 to a new GitHub Release.
 
 ---
 

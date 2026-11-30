@@ -124,6 +124,7 @@
           <button type="button" id="link-download-account" class="action-btn wide-btn">☁ Sync with an online account</button>
         </div>
         <button type="button" class="link-btn docs-entry" data-open-docs="">📖 Documentation: how Cherrion works</button>
+        <p id="start-version" class="app-version"></p>
       </form>
 
       <form id="panel-create" class="lock-panel hidden" novalidate>
@@ -368,6 +369,7 @@
       <h4 class="section-title"><span class="web-only">Account</span><span class="desktop-only">Vault file</span></h4>
       <p class="small web-only">Signed in as <strong id="settings-account"></strong>. Notes are saved to your account automatically and are encrypted before they leave this browser.</p>
       <p class="small desktop-only">Open file: <strong id="settings-file-path" class="file-path"></strong>. Every change is encrypted and saved to this file as you type.</p>
+      <p class="small desktop-only">App version: <strong id="settings-app-version"></strong></p>
       <div id="close-action-wrap" class="desktop-only">
         <div class="field-label">When I close the window
           <div id="select-close-action"></div>
@@ -386,7 +388,7 @@
       </div>
 
       <div class="desktop-only">
-        <h4 class="section-title">Online sync</h4>
+        <h4 id="settings-sync" class="section-title">Online sync</h4>
         <div id="sync-linked" class="hidden">
           <p class="small">Synced with the account <strong id="sync-linked-user"></strong> on <span id="sync-linked-url" class="file-path"></span>.</p>
           <div class="modal-actions">

@@ -7,6 +7,8 @@
 #
 # Release:  git tag v1.0.1 && git push origin v1.0.1   (the tag sets the exe's version; keep
 #           "version" in package.json in step, or the build warns)
+# Versions: a tag build is the plain version (1.4.0); every other build is package.json's version plus
+#           the commit (1.4.0+41160df). The app shows it on its start screen and in Settings.
 # The web version is not deployed from here: Vercel's Git integration deploys on its own.
 name: Build and release
 
@@ -70,6 +72,14 @@ jobs:
           if [ "$package_version" != "$tag_version" ]; then
             echo "::warning::package.json says $package_version but the tag is $GITHUB_REF_NAME; the exe uses $tag_version. Update package.json to match."
           fi
+      - name: Version for other builds
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Not a release: the version plus the commit (1.4.0+41160df), so it never looks like one.
+          echo "CHERRION_VERSION=$(node -p "require('./package.json').version")+${COMMIT::7}" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build:desktop
       - run: python -m pip install -r desktop/requirements-build.txt
@@ -130,5 +140,5 @@ jobs:
           gh release delete desktop-latest --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
           gh release create desktop-latest Cherrion.exe Cherrion.exe.sha256 \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
-            --title "Cherrion feature/desktop build (v$version, $short)" \
-            --notes "Automatic build of the feature/desktop branch at commit $GITHUB_SHA. Not a stable release: it is replaced on every push to feature/desktop."
+            --title "Cherrion feature/desktop build $version+$short" \
+            --notes "Automatic build of the feature/desktop branch at commit $GITHUB_SHA. The app shows its version as $version+$short (test build). Not a stable release: it is replaced on every push to feature/desktop."

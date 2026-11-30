@@ -3,6 +3,7 @@
 import { DEFAULT_KDF_COST, wipe } from '../crypto';
 import { py, type AppInfo, type CloseAction } from '../desktop/bridge';
 import * as session from '../desktop/session';
+import { versionLabel } from '../desktop/version';
 import { settings } from '../settings';
 import * as store from '../store';
 import * as sync from '../sync';
@@ -35,6 +36,7 @@ export async function showDesktopStart(): Promise<void> {
   $('lock-screen').classList.remove('hidden');
   $('dev-db-warning').classList.add('hidden');
   info = await py('app_info');
+  $('start-version').textContent = `Cherrion ${versionLabel(info.version)}`;
   if (info.launchFile && !launchFileUsed) {
     launchFileUsed = true;
     selected = info.launchFile;
@@ -77,6 +79,23 @@ function updateOnlineMode(): void {
   if (signup && !$input('online-name').value) $input('online-name').value = settings.userName;
 }
 
+/** The start screen's "Sync with an online account" panel (optionally set to log in or sign up). */
+function showOnlinePanel(mode?: 'login' | 'signup'): void {
+  if (!$input('download-url').value) $input('download-url').value = info.defaultSyncUrl;
+  if (mode) for (const radio of $('online-mode').querySelectorAll<HTMLInputElement>('input')) radio.checked = radio.value === mode;
+  updateOnlineMode();
+  showPanel('download');
+}
+
+/**
+ * From a file that is not linked (the sidebar's "Shared workspaces" button): locks it, then shows
+ * "Sync with an online account" to get the account, with its workspaces, into a file of its own.
+ */
+async function getAccountHere(): Promise<void> {
+  await lockVault();
+  if (!store.isUnlocked()) showOnlinePanel('login');
+}
+
 /** Opens the chosen file and checks the password locally (no network needed). */
 async function unlockSelected(password: string): Promise<void> {
   if (!selected) throw new Error('Choose a vault file first.');
@@ -115,11 +134,7 @@ function wireStartScreen(): void {
     $input('create-name').value = settings.userName;
     showPanel('create');
   };
-  $('link-download-account').onclick = () => {
-    if (!$input('download-url').value) $input('download-url').value = info.defaultSyncUrl;
-    updateOnlineMode();
-    showPanel('download');
-  };
+  $('link-download-account').onclick = () => showOnlinePanel();
   $('online-mode').addEventListener('change', () => {
     updateOnlineMode();
     $('panel-download').querySelector('.form-error')?.classList.add('hidden');
@@ -258,6 +273,12 @@ export async function lockVault(reason?: string): Promise<void> {
 
 // ---- Settings → Online sync ----
 
+/**
+ * The link button's label, kept by reference: while the form is busy the button shows "Working…" (its
+ * children are swapped out and put back afterwards), and linking re-renders this section meanwhile.
+ */
+let syncLinkLabel: HTMLElement | null = null;
+
 function renderSyncSettings(): void {
   const linked = session.linkedAccount();
   const remote = session.remoteState();
@@ -273,7 +294,7 @@ function renderSyncSettings(): void {
   $('sync-password-hint').textContent = linked
     ? 'Your online account’s current password. This file will use it from now on.'
     : 'To link: your online account’s password. To create an account: this file’s password, which the account will use.';
-  $('btn-sync-link').querySelector('.btn-text')!.textContent = linked ? 'Log in again' : 'Link to my account';
+  if (syncLinkLabel) syncLinkLabel.textContent = linked ? 'Log in again' : 'Link to my account';
   if (!$input('sync-url').value) $input('sync-url').value = info.defaultSyncUrl;
 }
 
@@ -345,10 +366,12 @@ function wireFileAssociation(): void {
 }
 
 function wireSyncSettings(): void {
+  syncLinkLabel = $('btn-sync-link').querySelector<HTMLElement>('.btn-text');
   onSettingsOpen(() => {
     $input('sync-password').value = '';
     $('sync-recovery-output').classList.add('hidden');
     $('sync-recovery-key').textContent = '';
+    $('settings-app-version').textContent = versionLabel(info.version);
     renderSyncSettings();
   });
   session.onDesktopChange(renderSyncSettings);
@@ -464,6 +487,7 @@ export function wireDesktop(): void {
   $('btn-lock').onclick = () => void lockVault();
   shell.lock = () => void lockVault();
   shell.syncNow = syncNowFromUi;
+  shell.getAccount = () => void getAccountHere();
 
   for (const type of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) {
     window.addEventListener(type, markActivity, { capture: true, passive: true });

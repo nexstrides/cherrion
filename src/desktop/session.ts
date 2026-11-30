@@ -36,7 +36,8 @@ let fileError: string | null = null;
 
 const listeners = new Set<() => void>();
 export const onDesktopChange = (fn: () => void) => listeners.add(fn);
-const changed = () => listeners.forEach(fn => fn());
+/** Tells the UI. A failing listener must not abort what changed (e.g. linking half-way, before sync starts). */
+const changed = () => listeners.forEach(fn => { try { fn(); } catch (err) { console.error(err); } });
 
 export const filePath = (): string | null => path;
 export const linkedAccount = (): Link | null => link;
@@ -274,7 +275,7 @@ export async function signIn(urlText: string, username: string, password: string
     if (!store.adoptAccountHeader(session.header)) {
       await api.logout();
       setSession(null);
-      throw new Error('That account holds a different vault. To use it on this PC, lock this file and choose “Get my online account on this PC”.');
+      throw new Error('That account holds a different vault. To use it on this PC, lock this file and choose “Sync with an online account”.');
     }
     wipe(authKey);
     authKey = key;

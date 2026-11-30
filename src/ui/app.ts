@@ -441,7 +441,7 @@ const settingsOpenHooks: (() => void)[] = [];
 /** Runs each time Settings opens (the desktop build fills in its file and sync sections). */
 export const onSettingsOpen = (fn: () => void): void => { settingsOpenHooks.push(fn); };
 
-function openSettings(): void {
+function openSettings(section?: 'sync'): void {
   settingsOpenHooks.forEach(fn => fn());
   $input('input-user-name').value = store.getProfile()?.userName ?? settings.userName;
   $('settings-account').textContent = settings.accountName;
@@ -451,7 +451,14 @@ function openSettings(): void {
   $('new-recovery-output').classList.add('hidden');
   closeNavIfNarrow();
   $('settings-modal').classList.remove('hidden');
-  $input('input-user-name').focus();
+  if (section === 'sync') {
+    // Desktop: straight to Online sync (its first empty field; the server address is filled in).
+    $('settings-sync').scrollIntoView({ block: 'start' });
+    const inputs = [...$('form-sync').querySelectorAll<HTMLInputElement>('input')].filter(i => i.offsetParent !== null);
+    (inputs.find(i => !i.value) ?? inputs[0])?.focus({ preventScroll: true });
+  } else {
+    $input('input-user-name').focus();
+  }
 }
 
 function closeSettings(): void {
@@ -627,6 +634,7 @@ export function wireApp(): void {
   render.editor = renderEditor;
   render.stickies = renderStickyBoard;
   shell.closeNav = closeNavIfNarrow;
+  shell.openSettings = openSettings;
 
   wireDialog();
   wireTemplatePicker();

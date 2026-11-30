@@ -26,6 +26,10 @@ export const shell = {
   lock: (): void => {},
   /** "Sync now" from the account menu; desktop.ts replaces it (reconnects to the linked account first). */
   syncNow: null as null | (() => Promise<void>),
+  /** Opens ⚙ Settings, optionally at its Online sync section (filled in by app.ts). */
+  openSettings: (_section?: 'sync'): void => {},
+  /** Desktop: locks the open file and shows "Sync with an online account" (filled in by desktop.ts). */
+  getAccount: null as null | (() => void),
 };
 
 export function selectNote(id: string | null): void {

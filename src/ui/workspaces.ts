@@ -52,7 +52,12 @@ export function switchSpace(id: string): void {
 
 export function renderSwitcher(): void {
   const host = $('space-switcher');
-  if (!available()) { host.classList.add('hidden'); host.replaceChildren(); return; }
+  if (!available()) {
+    const unlinked = DESKTOP && store.isUnlocked();
+    host.classList.toggle('hidden', !unlinked);
+    host.replaceChildren(...(unlinked ? [accountNeeded()] : []));
+    return;
+  }
   host.classList.remove('hidden');
   const active = store.getActiveSpace();
   const workspace = ws.getWorkspace(active);
@@ -71,6 +76,38 @@ export function renderSwitcher(): void {
   button.setAttribute('aria-label', `Space: ${spaceName(active)}${invites ? `, ${invites} invitation(s)` : ''}. Switch space`);
   attachMenu(button, { ariaLabel: 'Spaces', items: switcherItems, onSelect: onSwitcherSelect });
   host.replaceChildren(button);
+}
+
+/**
+ * In a desktop file that is not linked to an online account, the switcher's place says that workspaces
+ * need one, and offers the two ways: the account in a file of its own, or linking (or creating) in Settings.
+ */
+function accountNeeded(): HTMLButtonElement {
+  const button = el('button', { type: 'button', className: 'space-btn space-unlinked' },
+    el('span', { className: 'space-icon' }, svgIcon(ICONS.users)),
+    el('span', { className: 'space-meta' },
+      el('span', { className: 'space-name', text: 'Shared workspaces' }),
+      el('span', { className: 'space-role', text: 'Need an online account' }),
+    ),
+  );
+  const caret = svgIcon(ICONS.chevron);
+  caret.classList.add('dd-caret');
+  button.append(caret);
+  button.title = 'This vault file is not linked to an online account, so it has no shared workspaces.';
+  button.setAttribute('aria-label', 'Shared workspaces need an online account. Show how to get them');
+  attachMenu(button, {
+    ariaLabel: 'Shared workspaces',
+    items: () => [
+      { value: 'get', label: 'Get my online account on this PC…', svg: 'download', hint: 'Locks this file' },
+      { value: 'link', label: 'Link or create an account…', svg: 'link', hint: 'Settings' },
+    ],
+    onSelect: value => {
+      shell.closeNav();
+      if (value === 'get') shell.getAccount?.();
+      else shell.openSettings('sync');
+    },
+  });
+  return button;
 }
 
 function switcherItems(): DropdownOption[] {
@@ -601,6 +638,16 @@ export function wireWorkspaces(): void {
   modal.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.getElementById('dropdown-menu')?.matches(':not(.hidden)')) { e.preventDefault(); closeWorkspaceDialog(); }
   });
+  if (DESKTOP) {
+    // Linking or unlinking the open file swaps the switcher and the "Shared workspaces" button.
+    let linked = false;
+    session.onDesktopChange(() => {
+      const now = !!session.linkedAccount();
+      if (now === linked) return;
+      linked = now;
+      if (store.isUnlocked()) renderSwitcher();
+    });
+  }
   ws.onWorkspacesChange(() => {
     if (!store.isUnlocked()) return;
     // The workspace on screen went away (removed, deleted, or left on another device).

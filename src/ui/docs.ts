@@ -42,6 +42,7 @@ const SECTIONS: Section[] = [
         '**Link an existing file** in ⚙ Settings → Online sync. Changes made offline stay in the file and upload when the server can be reached.',
         '**Double-click to open:** ⚙ Settings → Vault file → “Open .cherrion files with Cherrion”.',
         '**Closing the window** asks whether to hide Cherrion in the tray (the 🍒 icon by the clock) or exit. Starting Cherrion again brings the running window back. Change the choice in ⚙ Settings.',
+        '**App version:** under the start screen, and in ⚙ Settings → Vault file. A release shows a plain number (like 1.4.0); a version with “+” (like 1.4.0+41160df) is a test build. The newest release is on the website’s login screen.',
       ] },
     ],
   },
@@ -52,6 +53,7 @@ const SECTIONS: Section[] = [
       { list: [
         '**Switch spaces** with the menu above the search box: Personal, then each workspace. The tree, search and stickies show the chosen space.',
         '**Create one:** space menu → New workspace…, then invite people from Workspace settings.',
+        '**Workspace settings** (members, invites, roles, rename, delete): choose the workspace in the space menu, then open the space menu again → Workspace settings…',
         '**Invite by username:** they see the invitation (a red number on the space menu) after logging in, and choose to join or decline.',
         '**Invite by link:** “Create invite link” makes a single-use link valid for 7 days. Send it privately: anyone who has it can join once. The secret part of the link never reaches the server.',
         '**Roles:** Owners invite and remove people and can delete the workspace; Editors add, change and delete pages; Viewers can read and copy but not change anything.',
@@ -62,7 +64,7 @@ const SECTIONS: Section[] = [
         'Two people editing the **same page at the same moment**: the last save wins. Editing different pages at the same time is always fine.',
       ] },
       { note: DESKTOP
-        ? 'In the desktop app, workspaces need a vault file linked to an online account. **Workspaces you own are also kept in your .cherrion file** (encrypted), so they open offline and offline edits upload when you reconnect. Workspaces you only joined are shown while connected. If an owned workspace is deleted, or you stop being an owner, its copy leaves the file. Files that are not linked are never shared.'
+        ? 'In the desktop app, workspaces need a vault file linked to an online account. In a file that is not linked, the space menu’s place shows **Shared workspaces · Need an online account**: choose “Get my online account on this PC…” to get your account (with its workspaces) into a file of its own, or “Link or create an account…”. **Workspaces you own are also kept in your .cherrion file** (encrypted), so they open offline and offline edits upload when you reconnect. Workspaces you only joined are shown while connected. If an owned workspace is deleted, or you stop being an owner, its copy leaves the file. Files that are not linked are never shared.'
         : 'Workspaces need a connection, like the rest of the website.' },
     ],
   },
@@ -216,6 +218,7 @@ const SECTIONS: Section[] = [
         '**Offline / Sync error**: hover the status under your name for the reason (name lookup, refused connection, timeout, or a proxy or antivirus blocking HTTPS).',
         ...(DESKTOP ? [
           '**“That account holds a different vault”**: the file was created separately from the online account. Use “Sync with an online account” on the start screen to get the account into its own file.',
+          '**No workspaces on another PC**: the file there is not linked to your online account (for example, it was made with “Create a new vault file”). Use **Shared workspaces → Get my online account on this PC…** at the top of the sidebar, or “Sync with an online account” on the start screen.',
           '**“Already open in another Cherrion window”**: a vault file can be open in one window at a time.',
           '**Something went wrong?** The app writes warnings and errors (never note content) to `%APPDATA%\\Cherrion\\cherrion.log`. Send that file when reporting a problem.',
         ] : [
