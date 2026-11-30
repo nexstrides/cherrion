@@ -19,15 +19,17 @@ import { addPictures, choosePictureFiles, pictureFiles, renderImage } from './im
 import { attachFile, fileProblem, releaseFile } from '../files';
 import { chooseFiles, fileErrorMessage, renderFileBlock } from './fileBlock';
 import { scanQrCode } from './qrScan';
+import { openPagePicker } from './pagePicker';
 import { focusCell, renderTable } from './tableBlock';
 import { createTotpDisplay } from './totpWidget';
 
-type SlashType = TextBlockType | 'divider' | 'fields' | 'secret' | 'totp' | 'page' | 'table' | 'image' | 'file';
+type SlashType = TextBlockType | 'divider' | 'fields' | 'secret' | 'totp' | 'page' | 'link' | 'table' | 'image' | 'file';
 interface SlashCommand { type: SlashType; label: string; icon: string; hint: string }
 
 const SLASH_COMMANDS: SlashCommand[] = [
   { type: 'p', label: 'Text', icon: '¶', hint: 'Plain paragraph' },
   { type: 'page', label: 'Page', icon: '📄', hint: 'New sub-page from a template' },
+  { type: 'link', label: 'Link to page', icon: '🔗', hint: 'Link to a page you already have; click it to open that page' },
   { type: 'h1', label: 'Heading 1', icon: 'H1', hint: 'Large section title' },
   { type: 'h2', label: 'Heading 2', icon: 'H2', hint: 'Medium heading' },
   { type: 'todo', label: 'To-do Checkbox', icon: '☑', hint: 'Track tasks' },
@@ -72,10 +74,24 @@ function breadcrumbTrail(note: Note): Note[] {
   return trail;
 }
 
+/** Opens a page (from a link or a breadcrumb), opening its parents in the tree so it shows there. */
 export function openNote(id: string): void {
+  revealInTree(id);
   selectNote(id);
   ui.activeTab = 'tree';
   render.all();
+  requestAnimationFrame(() => document.querySelector(`#tree-container [data-note-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
+}
+
+/** Expands the collapsed parent pages of a page, so the tree shows it. */
+function revealInTree(id: string): void {
+  const seen = new Set<string>();
+  let parent = store.getNote(store.getNote(id)?.parentId ?? null);
+  while (parent && !parent.deleted && !seen.has(parent.id)) {
+    seen.add(parent.id);
+    if (parent.collapsed) { parent.collapsed = false; store.touchNote(parent); }
+    parent = store.getNote(parent.parentId);
+  }
 }
 
 /** Ancestors are buttons that open that page; the current page is plain text. */
@@ -285,7 +301,7 @@ function renderBlock(note: Note, block: Block): HTMLElement {
 
   if (block.type === 'divider') body.append(el('hr', { className: 'block-divider' }));
   else if (block.type === 'fields') renderFields(note, block, body);
-  else if (block.type === 'page') renderPageLink(block, body);
+  else if (block.type === 'page') renderPageLink(note, block, body);
   else if (block.type === 'table') {
     renderTable(note, block, body, {
       rerender: renderEditor,
@@ -380,13 +396,24 @@ export function wireEditorPictures(): void {
   window.addEventListener('drop', e => { if (hasFiles(e)) e.preventDefault(); });
 }
 
-function renderPageLink(block: PageBlock, body: HTMLElement): void {
+/**
+ * A link to a page (a sub-page made with /page, or any page linked with /link). Clicking it opens that
+ * page. A link to a page elsewhere in the tree also shows where it is.
+ */
+function renderPageLink(note: Note, block: PageBlock, body: HTMLElement): void {
   const target = store.getNote(block.pageId);
-  const alive = !!target && !target.deleted;
+  // Only pages of the same space can be opened from here (a page moved to another space is a new page).
+  const alive = !!target && !target.deleted && store.spaceOf(target.id) === store.spaceOf(note.id);
+  const title = alive ? target.title || 'Untitled' : 'Deleted page';
+  const where = alive && target.parentId !== note.id ? breadcrumbTrail(target).slice(0, -1).map(n => n.title || 'Untitled').join(' / ') : '';
   const link = el('button', { className: `page-link${alive ? '' : ' missing'}`, type: 'button', disabled: !alive },
     el('span', { className: 'page-link-icon', text: alive ? CATEGORIES[target.category].icon : '📄' }),
-    el('span', { className: 'page-link-title', text: alive ? target.title || 'Untitled' : 'Deleted page' }),
+    el('span', { className: 'page-link-title', text: title }),
+    ...(where ? [el('span', { className: 'page-link-path', text: `in ${where}` })] : []),
+    ...(alive ? [el('span', { className: 'page-link-go', text: '↗' })] : []),
   );
+  link.title = alive ? `Open “${title}”` : 'The linked page was deleted';
+  link.setAttribute('aria-label', alive ? `Link to page ${title}${where ? `, in ${where}` : ''}. Open it` : 'Link to a deleted page');
   if (alive) link.onclick = () => openNote(target.id);
   body.append(link);
 }
@@ -928,6 +955,33 @@ function applySlashCommand(note: Note, block: TextBlock, type: SlashType): void 
         else parent.blocks.push(link);
         store.touchNote(parent);
       },
+    });
+    return;
+  }
+  if (type === 'link') {
+    // Pick an existing page; this block becomes a link to it.
+    block.content = '';
+    store.touchNote(note);
+    renderEditor();
+    const noteId = note.id;
+    const blockId = block.id;
+    const anchor = document.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
+    if (!anchor) return;
+    openPagePicker({
+      anchor,
+      exclude: noteId,
+      onPick: pageId => {
+        const current = store.getNote(noteId);
+        if (!current || current.deleted) return;
+        const link: PageBlock = { id: uid(), type: 'page', pageId };
+        if (current.blocks.some(b => b.id === blockId)) replaceBlock(current, blockId, link);
+        else current.blocks.push(link);
+        store.touchNote(current);
+        if (ui.activeNoteId !== noteId) return;
+        renderEditor();
+        focusBlock(link.id);
+      },
+      onCancel: () => focusBlock(blockId),
     });
     return;
   }

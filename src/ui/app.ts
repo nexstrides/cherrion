@@ -28,6 +28,7 @@ import { getWorkspace, syncSoon } from '../workspaces';
 import { releaseFile } from '../files';
 import { closeChoicePicker } from './tableChoice';
 import { closeQrScan } from './qrScan';
+import { closePagePicker } from './pagePicker';
 
 const narrow = window.matchMedia('(max-width: 860px)');
 
@@ -314,6 +315,7 @@ export function clearAppDom(): void {
   closeLightbox();
   closeChoicePicker();
   closeQrScan();
+  closePagePicker();
   resetWorkspacesUi();
   setNav(false);
   $('settings-modal').classList.add('hidden');

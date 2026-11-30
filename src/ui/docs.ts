@@ -71,6 +71,7 @@ const SECTIONS: Section[] = [
     body: [
       { list: [
         '**Sub-pages:** hover a page and press its ＋, use ↳ Sub-note in the toolbar, or type `/page` in a page to add a linked sub-page.',
+        '**Links to pages:** type `/link` and pick any page of the same space (search by name or by where it is). Clicking a link, like a sub-page link, opens that page and opens its place in the tree; links to pages elsewhere show where they are. A link to a deleted page is crossed out.',
         '**Click a page** to open it and show or hide its sub-pages (the ▶ arrow only shows or hides). With the keyboard: `→` expands, `←` collapses, `↑` `↓` move between pages.',
         '**Move pages** by dragging them onto another page (to nest) or onto its top or bottom edge (to reorder).',
         '**Breadcrumbs** above the page open its parent pages.',
@@ -85,7 +86,7 @@ const SECTIONS: Section[] = [
     body: [
       'Every line is a block. Type `/` in an empty block to choose its type, or use a Markdown shortcut at the start of a line:',
       { keys: [
-        ['/', 'Block menu: Text, Page, Heading 1/2, To-do, Callout, Quote, Code, Table, Picture, File, Divider, Field group, Secret field, 2FA code'],
+        ['/', 'Block menu: Text, Page, Link to page, Heading 1/2, To-do, Callout, Quote, Code, Table, Picture, File, Divider, Field group, Secret field, 2FA code'],
         ['# ', 'Heading 1'], ['## ', 'Heading 2'], ['[] ', 'To-do'], ['> ', 'Quote'], ['``` ', 'Code block'], ['---', 'Divider'],
       ] },
       { list: [
