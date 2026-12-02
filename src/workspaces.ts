@@ -155,7 +155,7 @@ export async function refresh(): Promise<void> {
     next.set(entry.ws.id, entry.ws);
     rawById.set(entry.ws.id, raw);
   }
-  for (const id of workspaces.keys()) if (!next.has(id)) { store.dropSpace(id); rawById.delete(id); }
+  for (const id of workspaces.keys()) if (!next.has(id)) drop(id);
   workspaces = next;
   // Desktop: the vault file keeps a copy of every workspace this account owns.
   if (store.canKeepSpaces()) {
@@ -253,7 +253,7 @@ export function loadFromFile(records: { id: string; record: unknown }[], items: 
 /** Forgets everything (logging out, locking, or unlinking a desktop file): workspace pages included.
  *  Copies kept in a vault file stay there. */
 export function reset(): void {
-  for (const id of store.workspaceIds()) store.dropSpace(id);
+  for (const id of store.workspaceIds()) drop(id);
   workspaces = new Map();
   rawById.clear();
   kept.clear();
@@ -428,13 +428,13 @@ async function rotate(workspaceId: string, opts: { remove?: string; viewerSecret
 
 export async function leaveWorkspace(workspaceId: string): Promise<void> {
   await api.workspace({ action: 'leave', workspaceId });
-  store.dropSpace(workspaceId);
+  drop(workspaceId);
   await refresh();
 }
 
 export async function deleteWorkspace(workspaceId: string): Promise<void> {
   await api.workspace({ action: 'delete', workspaceId });
-  store.dropSpace(workspaceId);
+  drop(workspaceId);
   await refresh();
 }
 
@@ -559,6 +559,18 @@ export async function syncWorkspaces(opts: { idleToo?: boolean } = {}): Promise<
     if (res.epoch !== ws.epoch) await refresh(); // the key was replaced meanwhile
   }
   return { unreadable };
+}
+
+/**
+ * Takes a workspace out of this session (removed, left, deleted, or no longer readable): its pages and
+ * how far it was pulled. Its pages are gone from memory, so if it comes back (invited again, joined by
+ * a link) the next pull must start from the beginning, not from where this session had got to.
+ */
+function drop(id: string): void {
+  store.dropSpace(id);
+  rawById.delete(id);
+  since.delete(id);
+  lastPull.delete(id);
 }
 
 export function resetSync(): void {

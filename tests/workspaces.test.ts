@@ -179,6 +179,32 @@ describe('shared workspaces', () => {
   });
 });
 
+describe('a member who leaves and comes back in the same session', () => {
+  it('gets every page again, not only the ones saved since they left', async () => {
+    // More pages than the pull overlap (100), so a stale pull position would skip the oldest ones.
+    await as('frank');
+    const id = await ws.createWorkspace('Big team');
+    for (let i = 0; i < 150; i++) store.addNote(page(`Page ${String(i).padStart(3, '0')}`), id);
+    await store.flush();
+    await ws.syncWorkspaces();
+    const link = await ws.createInviteLink(id, 'editor', 'https://cherrion.test');
+    await as('gina');
+    await as('frank');
+    await ws.inviteByUsername(id, 'gina', 'editor');
+
+    // Gina's session (a desktop app left running): join, read, leave, and join again by link.
+    await as('gina');
+    await ws.acceptInvitation(ws.listInvitations().find(i => i.workspaceId === id)!.id);
+    await ws.syncWorkspaces();
+    expect(titlesIn(id)).toHaveLength(150);
+    await ws.leaveWorkspace(id);
+    expect(store.workspaceIds()).not.toContain(id);
+    await ws.joinWithLink(ws.parseInviteLink(link)!);
+    await ws.syncWorkspaces();
+    expect(titlesIn(id)).toHaveLength(150);
+  });
+});
+
 /** The workspace tables of a desktop vault file, as vaultfile.py keeps them (newest copy wins). */
 function vaultFile() {
   const spaces = new Map<string, Sealed>();
